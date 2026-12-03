@@ -1,0 +1,136 @@
+*{
+    margin: 0;
+    padding: 0;
+}
+
+header{
+    width: 100%;
+    height: 125px;
+    background-color: rgb(255, 255, 255);
+    border-bottom: 5px solid #010044;
+    font-family: Arial, Helvetica, sans-serif;
+    color: #010044;
+}
+
+#hua-logo{
+    width: 125px;
+}
+
+.header-row{
+    width: 100%;
+    height: 100%;
+}
+
+.header-column {
+  float: left;
+  width: 50%;
+  height: 100%;
+  gap: 50px;
+}
+
+.header-row:after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+.header-button{
+    text-decoration-line: none;
+    color: #002458;
+    font-size: 20px;
+}
+
+.preview-container {
+    position: relative;
+    width: 100%;
+    height: 800px;
+    overflow: hidden;
+}
+
+#preview-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.preview-container::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        to bottom,
+        transparent 60%,
+        #002458 100%
+    );
+    pointer-events: none;
+}
+
+.title-container {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    text-align: left;
+    color: white;
+    font-size: 120px;
+    line-height: 0.8;
+}
+
+.preview-text{
+    z-index: 1;
+}
+
+h1{
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 100px;
+    color: white;
+}
+
+h2{
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 100px;
+    color: #d9cc85;
+}
+
+.geschiedenis-container{
+    background-color: #f5f3eb;
+    padding: 100px;
+}
+
+.geschiedenis-column {
+  float: left;
+  width: 50%;
+  height: 100%;
+  gap: 50px;
+}
+
+.geschiedenis-row:after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+p{
+    font-family: Arial, Helvetica, sans-serif;
+    color: grey;
+}
+
+.video-column {
+  float: left;
+  width: 50%;
+  height: 100%;
+  gap: 50px;
+}
+
+.video-row:after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+.video-container{
+    background-color: #010044;
+    padding: 100px;
+}
