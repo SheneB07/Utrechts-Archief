@@ -1,47 +1,202 @@
+<?php
+$timestamps = [];
+$timestampLoadError = false;
+
+require_once __DIR__ . '/connection.php';
+
+if (isset($conn) && $conn instanceof PDO) {
+    try {
+        $statement = $conn->query(
+            'SELECT id, video_time_seconds, title, `information`, latitude, longitude
+            FROM video_timestamps
+            ORDER BY video_time_seconds ASC, id ASC'
+        );
+        $timestamps = $statement->fetchAll(PDO::FETCH_ASSOC);
+
+        if (count($timestamps) > 0) {
+            $timestampIds = array_map('intval', array_column($timestamps, 'id'));
+            $placeholders = implode(', ', array_fill(0, count($timestampIds), '?'));
+            $imagesByTimestamp = [];
+            try {
+                $imageStatement = $conn->prepare(
+                    'SELECT timestamp_id, image_path, caption
+                    FROM video_timestamp_images
+                    WHERE timestamp_id IN (' . $placeholders . ')
+                    ORDER BY timestamp_id ASC, sort_order ASC, id ASC'
+                );
+                $imageStatement->execute($timestampIds);
+
+                $assetsRoot = realpath(__DIR__ . DIRECTORY_SEPARATOR . 'assets');
+                foreach ($imageStatement->fetchAll(PDO::FETCH_ASSOC) as $image) {
+                    $storedPath = (string) $image['image_path'];
+                    $resolvedPath = realpath(
+                        __DIR__ . DIRECTORY_SEPARATOR .
+                        str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $storedPath)
+                    );
+
+                    if (
+                        $assetsRoot === false ||
+                        $resolvedPath === false ||
+                        strncasecmp(
+                            $resolvedPath,
+                            $assetsRoot . DIRECTORY_SEPARATOR,
+                            strlen($assetsRoot . DIRECTORY_SEPARATOR)
+                        ) !== 0
+                    ) {
+                        error_log('Ignored video timestamp image with an invalid or missing assets path.');
+                        continue;
+                    }
+
+                    $publicPath = 'assets/' . substr($resolvedPath, strlen($assetsRoot) + 1);
+                    $publicPath = str_replace(DIRECTORY_SEPARATOR, '/', $publicPath);
+                    $imagesByTimestamp[(int) $image['timestamp_id']][] = [
+                        'image_path' => $publicPath,
+                        'caption' => $image['caption'],
+                    ];
+                }
+            } catch (PDOException $e) {
+                error_log('Unable to load video timestamp images: ' . $e->getMessage());
+            }
+
+            foreach ($timestamps as &$timestamp) {
+                $timestamp['images'] = $imagesByTimestamp[(int) $timestamp['id']] ?? [];
+            }
+            unset($timestamp);
+        }
+    } catch (PDOException $e) {
+        error_log('Unable to load video timestamps: ' . $e->getMessage());
+        $timestamps = [];
+        $timestampLoadError = true;
+    }
+} else {
+    $timestampLoadError = true;
+}
+
+$timestampJson = json_encode(
+    $timestamps,
+    JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+);
+if ($timestampJson === false) {
+    error_log('Unable to encode video timestamps: ' . json_last_error_msg());
+    $timestampJson = '[]';
+    $timestampLoadError = true;
+}
+
+$escape = static function ($value): string {
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+};
+?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="nl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Langs de werf | De Oude Gracht</title>
     <link rel="stylesheet" href="/Utrechts-Archief/style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
+<body id="top">
+    <?php include __DIR__ . '/includes/header.php'; ?>
 
-<?php include 'includes/header.php';?>
+    <main>
+        <section class="preview-container">
+            <img src="assets/preview.png" id="preview-img" alt="De Oude Gracht in Utrecht">
+            <div class="title-container">
+                <div class="preview-title">
+                    <h1>DE</h1>
+                    <h2>OUDEGRACHT</h2>
+                </div>
+            </div>
+        </section>
 
-<body>
-    <div class="preview-container">
-        <img src="assets/preview.png" id="preview-img">
-        <div class="title-container">
-            <div class="preview-title">
-                <h1>DE</h1>
-                <h2>OUDEGRACHT</h2>
+        <section class="geschiedenis-container" id="geschiedenis">
+            <div class="geschiedenis-row">
+                <div class="geschiedenis-column">
+                    <p class="eyebrow">01 - DE GESCHIEDENIS</p>
+                </div>
+                <div class="geschiedenis-column">
+                    <h1 class="history-title">Utrecht groeide vanuit het water</h1>
+                    <p class="history-copy">Wat begon als een aftakking van de Rijn, werd de economische ruggengraat van de stad. Nergens anders vind je de kenmerkende combinatie van gracht, werven en werfkelders.</p>
+                </div>
             </div>
-        </div>
-    </div>
-    <div class="geschiedenis-container">
-        <div class="geschiedenis-row">
-            <div class="geschiedenis-column">
-                <h1 style="color: #c4b877; font-size: 20px;">01 - DE GESCHIEDENIS</h1>
+        </section>
+
+        <section class="information-container" id="film">
+            <div class="film-heading">
+                <div>
+                    <p class="eyebrow">02 - BEKIJK DE FILM</p>
+                    <h1 class="film-title">LANGS DE WERF</h1>
+                </div>
+                <p class="film-intro">Een korte reis langs de belangrijkste momenten uit de geschiedenis van de Oudegracht.</p>
             </div>
-            <div class="geschiedenis-column">
-                <h1 style="color: #002458; font-size: 90px;">Utrecht groeide vanuit het water</h1>
-                <p style="font-size: 20px;">Wat begon als een aftakking van de Rijn, werd de economische ruggengraat van de stad. Nergens anders vind je de kenmerkende combinatie van gracht, werven en werfkelders.</p>
+
+            <div class="video-experience">
+                <div class="video-main">
+                    <div class="video-container">
+                        <video id="oudegracht-video" controls playsinline preload="metadata">
+                            <source src="video/oudegracht.mp4" type="video/mp4">
+                            Je browser ondersteunt deze video niet.
+                        </video>
+                    </div>
+                    <section class="details-panel" aria-live="polite" aria-labelledby="details-title">
+                        <p class="panel-label">BIJ DIT MOMENT</p>
+                        <h2 class="details-heading">
+                            <button id="details-toggle" class="details-toggle" type="button"
+                                    aria-expanded="false" aria-controls="details-content" disabled>
+                                <span id="details-title">Kies een tijdstip</span>
+                                <span class="details-chevron" aria-hidden="true"></span>
+                            </button>
+                        </h2>
+                        <div id="details-content" class="details-content" hidden>
+                            <p id="details-information">Selecteer een moment om meer over deze plek te ontdekken.</p>
+                            <div id="details-tabs" class="details-tabs" role="tablist"
+                                 aria-label="Afbeeldingen bij dit moment"></div>
+                            <div id="details-tab-panels" class="details-tab-panels"></div>
+                        </div>
+                    </section>
+                </div>
+
+                <aside class="video-sidebar">
+                    <section class="timestamp-panel" aria-labelledby="timestamp-heading">
+                        <h2 id="timestamp-heading">In deze film</h2>
+                        <?php if ($timestampLoadError): ?>
+                            <p class="timeline-message" role="status">De tijdlijn is nu niet beschikbaar.</p>
+                        <?php elseif (count($timestamps) === 0): ?>
+                            <p class="timeline-message" role="status">Er zijn nog geen momenten toegevoegd.</p>
+                        <?php else: ?>
+                            <ol class="timestamp-list" id="timestamp-list">
+                                <?php foreach ($timestamps as $index => $timestamp): ?>
+                                    <?php
+                                    $seconds = (float) $timestamp['video_time_seconds'];
+                                    $timeLabel = gmdate($seconds >= 3600 ? 'H:i:s' : 'i:s', (int) $seconds);
+                                    ?>
+                                    <li>
+                                        <button class="timestamp-button" type="button" data-index="<?= (int) $index ?>">
+                                            <span class="timestamp-time"><?= $escape($timeLabel) ?></span>
+                                            <span class="timestamp-title"><?= $escape($timestamp['title']) ?></span>
+                                        </button>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ol>
+                        <?php endif; ?>
+                    </section>
+
+                    <section class="map-panel" aria-labelledby="map-heading">
+                        <h2 id="map-heading">Locatie in de film</h2>
+                        <div id="route-map" role="region" aria-label="Kaart met de route langs de Oude Gracht"></div>
+                        <p id="map-status" class="map-status" aria-live="polite">Locaties worden geladen.</p>
+                    </section>
+                </aside>
             </div>
-        </div>
-    </div>
-    <div class="video-container">
-         <div class="video-row">
-         <div class="video-column">
-            <h1 style="color: #c4b877; font-size: 20px;">02 - DE BEKIJK DE FILM</h1>
-            <h1 style="font-size: 60px;">LANGS DE WERF</h1>
-         </div>
-         <div class="video-column">
-            <video id="oudegracht-video" autoplay muted loop playsinline>
-                <source src="./assets/oudegracht.mp4" type="video/mp4">
-                Your browser does not support video.
-            </video>
-         </div>   
-         </div>
-    </div>
+        </section>
+    </main>
+
+    <script>
+        window.videoTimestamps = <?= $timestampJson ?>;
+    </script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="video-experience.js"></script>
 </body>
 </html>
