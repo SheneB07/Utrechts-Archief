@@ -1,6 +1,6 @@
 <?php
 
-$servername = "5a0656ef6d48";
+$servername = "mysql_db";
 $dbname = "utrechts_archief";
 $username = "root";
 $password = "root";

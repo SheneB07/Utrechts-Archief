@@ -17,16 +17,23 @@ if (isset($conn) && $conn instanceof PDO) {
             $timestampIds = array_map('intval', array_column($timestamps, 'id'));
             $placeholders = implode(', ', array_fill(0, count($timestampIds), '?'));
             $imagesByTimestamp = [];
-            try {
+            $informationImagesByTimestamp = [];
+            $assetsRoot = realpath(__DIR__ . DIRECTORY_SEPARATOR . 'assets');
+            $loadImages = static function (string $tableName) use (
+                $conn,
+                $timestampIds,
+                $placeholders,
+                $assetsRoot
+            ): array {
                 $imageStatement = $conn->prepare(
                     'SELECT timestamp_id, image_path, caption
-                    FROM video_timestamp_images
+                    FROM ' . $tableName . '
                     WHERE timestamp_id IN (' . $placeholders . ')
                     ORDER BY timestamp_id ASC, sort_order ASC, id ASC'
                 );
                 $imageStatement->execute($timestampIds);
+                $imagesByTimestamp = [];
 
-                $assetsRoot = realpath(__DIR__ . DIRECTORY_SEPARATOR . 'assets');
                 foreach ($imageStatement->fetchAll(PDO::FETCH_ASSOC) as $image) {
                     $storedPath = (string) $image['image_path'];
                     $resolvedPath = realpath(
@@ -54,12 +61,26 @@ if (isset($conn) && $conn instanceof PDO) {
                         'caption' => $image['caption'],
                     ];
                 }
+
+                return $imagesByTimestamp;
+            };
+
+            try {
+                $imagesByTimestamp = $loadImages('video_timestamp_content');
             } catch (PDOException $e) {
-                error_log('Unable to load video timestamp images: ' . $e->getMessage());
+                error_log('Unable to load video timestamp tab images: ' . $e->getMessage());
+            }
+
+            try {
+                $informationImagesByTimestamp = $loadImages('video_timestamp_information_images');
+            } catch (PDOException $e) {
+                error_log('Unable to load video timestamp information images: ' . $e->getMessage());
             }
 
             foreach ($timestamps as &$timestamp) {
                 $timestamp['images'] = $imagesByTimestamp[(int) $timestamp['id']] ?? [];
+                $timestamp['information_images'] =
+                    $informationImagesByTimestamp[(int) $timestamp['id']] ?? [];
             }
             unset($timestamp);
         }
@@ -150,6 +171,7 @@ $escape = static function ($value): string {
                         </h2>
                         <div id="details-content" class="details-content" hidden>
                             <p id="details-information">Selecteer een moment om meer over deze plek te ontdekken.</p>
+                            <div id="details-inline-images" class="details-inline-images"></div>
                             <div id="details-tabs" class="details-tabs" role="tablist"
                                  aria-label="Afbeeldingen bij dit moment"></div>
                             <div id="details-tab-panels" class="details-tab-panels"></div>

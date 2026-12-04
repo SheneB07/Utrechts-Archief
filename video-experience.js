@@ -13,6 +13,7 @@
     const informationElement = document.getElementById("details-information");
     const detailsToggle = document.getElementById("details-toggle");
     const detailsContent = document.getElementById("details-content");
+    const detailsInlineImages = document.getElementById("details-inline-images");
     const detailsTabs = document.getElementById("details-tabs");
     const detailsTabPanels = document.getElementById("details-tab-panels");
     const mapElement = document.getElementById("route-map");
@@ -41,6 +42,23 @@
     const locations = entries
         .map((entry, index) => ({ entry, index }))
         .filter(({ entry }) => hasLocation(entry));
+
+    const createImageFigure = (image, entry) => {
+        const figure = document.createElement("figure");
+        const imageElement = document.createElement("img");
+        imageElement.src = image.image_path;
+        imageElement.alt = image.caption || `Afbeelding bij ${entry.title || "dit moment"}`;
+        imageElement.loading = "lazy";
+        figure.appendChild(imageElement);
+
+        if (image.caption) {
+            const caption = document.createElement("figcaption");
+            caption.textContent = image.caption;
+            figure.appendChild(caption);
+        }
+
+        return figure;
+    };
 
     if (mapElement && window.L) {
         map = L.map(mapElement, { scrollWheelZoom: false }).setView([52.09, 5.12], 14);
@@ -143,6 +161,7 @@
         lastDetailsIndex = latestIndex;
         detailsToggle.setAttribute("aria-expanded", "false");
         detailsContent.hidden = true;
+        detailsInlineImages.replaceChildren();
         detailsTabs.replaceChildren();
         detailsTabPanels.replaceChildren();
 
@@ -159,6 +178,14 @@
         informationElement.textContent =
             entry.information || "Er is geen aanvullende informatie beschikbaar.";
         detailsToggle.disabled = false;
+
+        if (Array.isArray(entry.information_images)) {
+            entry.information_images.forEach((image) => {
+                if (image.image_path) {
+                    detailsInlineImages.appendChild(createImageFigure(image, entry));
+                }
+            });
+        }
 
         if (!Array.isArray(entry.images)) {
             return;
@@ -208,19 +235,7 @@
             panel.tabIndex = 0;
             panel.hidden = index !== 0;
 
-            const figure = document.createElement("figure");
-            const imageElement = document.createElement("img");
-            imageElement.src = image.image_path;
-            imageElement.alt = image.caption || `Afbeelding bij ${entry.title}`;
-            imageElement.loading = "lazy";
-            figure.appendChild(imageElement);
-
-            if (image.caption) {
-                const caption = document.createElement("figcaption");
-                caption.textContent = image.caption;
-                figure.appendChild(caption);
-            }
-            panel.appendChild(figure);
+            panel.appendChild(createImageFigure(image, entry));
             detailsTabPanels.appendChild(panel);
         });
     };

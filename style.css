@@ -331,6 +331,31 @@ h2 {
     color: #b7bbd0;
 }
 
+#details-inline-images {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-top: 16px;
+}
+
+#details-inline-images figure {
+    min-width: 0;
+}
+
+#details-inline-images img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+
+#details-inline-images figcaption {
+    margin-top: 6px;
+    color: #b7bbd0;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
 #details-information,
 .timeline-message,
 .map-status {
