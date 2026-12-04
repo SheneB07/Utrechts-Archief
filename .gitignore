@@ -1,0 +1,3 @@
+/cms_config.local.php
+/assets/cms-uploads/*
+!/assets/cms-uploads/.htaccess

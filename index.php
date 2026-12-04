@@ -160,23 +160,6 @@ $escape = static function ($value): string {
                             Je browser ondersteunt deze video niet.
                         </video>
                     </div>
-                    <section class="details-panel" aria-live="polite" aria-labelledby="details-title">
-                        <p class="panel-label">BIJ DIT MOMENT</p>
-                        <h2 class="details-heading">
-                            <button id="details-toggle" class="details-toggle" type="button"
-                                    aria-expanded="false" aria-controls="details-content" disabled>
-                                <span id="details-title">Kies een tijdstip</span>
-                                <span class="details-chevron" aria-hidden="true"></span>
-                            </button>
-                        </h2>
-                        <div id="details-content" class="details-content" hidden>
-                            <p id="details-information">Selecteer een moment om meer over deze plek te ontdekken.</p>
-                            <div id="details-inline-images" class="details-inline-images"></div>
-                            <div id="details-tabs" class="details-tabs" role="tablist"
-                                 aria-label="Afbeeldingen bij dit moment"></div>
-                            <div id="details-tab-panels" class="details-tab-panels"></div>
-                        </div>
-                    </section>
                 </div>
 
                 <aside class="video-sidebar">
@@ -193,11 +176,41 @@ $escape = static function ($value): string {
                                     $seconds = (float) $timestamp['video_time_seconds'];
                                     $timeLabel = gmdate($seconds >= 3600 ? 'H:i:s' : 'i:s', (int) $seconds);
                                     ?>
-                                    <li>
-                                        <button class="timestamp-button" type="button" data-index="<?= (int) $index ?>">
-                                            <span class="timestamp-time"><?= $escape($timeLabel) ?></span>
-                                            <span class="timestamp-title"><?= $escape($timestamp['title']) ?></span>
-                                        </button>
+                                    <li class="timestamp-item">
+                                        <div class="timestamp-item-heading">
+                                            <button class="timestamp-button" type="button" data-index="<?= (int) $index ?>">
+                                                <span class="timestamp-time"><?= $escape($timeLabel) ?></span>
+                                                <span class="timestamp-title"><?= $escape($timestamp['title']) ?></span>
+                                            </button>
+                                            <button class="timestamp-info-toggle" type="button"
+                                                    data-index="<?= (int) $index ?>"
+                                                    aria-expanded="false"
+                                                    aria-controls="timestamp-info-<?= (int) $index ?>"
+                                                    aria-label="Toon informatie over <?= $escape($timestamp['title']) ?>">
+                                                <span class="timestamp-info-menu-icon" aria-hidden="true">
+                                                    <span></span>
+                                                    <span></span>
+                                                    <span></span>
+                                                </span>
+                                            </button>
+                                        </div>
+                                        <div class="timestamp-info-content"
+                                             id="timestamp-info-<?= (int) $index ?>"
+                                             role="region"
+                                             aria-labelledby="timestamp-info-title-<?= (int) $index ?>"
+                                             hidden>
+                                            <h3 class="timestamp-info-title"
+                                                id="timestamp-info-title-<?= (int) $index ?>">
+                                                <?= $escape($timestamp['title']) ?>
+                                            </h3>
+                                            <p class="timestamp-information">
+                                                <?= $escape($timestamp['information']) ?>
+                                            </p>
+                                            <div class="timestamp-info-images"></div>
+                                            <div class="details-tabs" role="tablist"
+                                                 aria-label="Afbeeldingen bij <?= $escape($timestamp['title']) ?>"></div>
+                                            <div class="details-tab-panels"></div>
+                                        </div>
                                     </li>
                                 <?php endforeach; ?>
                             </ol>

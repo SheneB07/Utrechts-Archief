@@ -9,13 +9,7 @@
         }))
         : [];
     const timestampButtons = Array.from(document.querySelectorAll(".timestamp-button"));
-    const titleElement = document.getElementById("details-title");
-    const informationElement = document.getElementById("details-information");
-    const detailsToggle = document.getElementById("details-toggle");
-    const detailsContent = document.getElementById("details-content");
-    const detailsInlineImages = document.getElementById("details-inline-images");
-    const detailsTabs = document.getElementById("details-tabs");
-    const detailsTabPanels = document.getElementById("details-tab-panels");
+    const timestampInfoToggles = Array.from(document.querySelectorAll(".timestamp-info-toggle"));
     const mapElement = document.getElementById("route-map");
     const mapStatus = document.getElementById("map-status");
     let map;
@@ -23,13 +17,6 @@
     let routeMarker;
     let lastLocationIndex = -1;
     let lastRouteIndex = -2;
-    let lastDetailsIndex = -2;
-
-    detailsToggle.addEventListener("click", () => {
-        const expanded = detailsToggle.getAttribute("aria-expanded") === "true";
-        detailsToggle.setAttribute("aria-expanded", String(!expanded));
-        detailsContent.hidden = expanded;
-    });
 
     const hasLocation = (entry) =>
         Number.isFinite(entry.latitude) &&
@@ -59,6 +46,109 @@
 
         return figure;
     };
+
+    const activateDetailsTab = (tabsContainer, panelsContainer, selectedIndex, moveFocus = false) => {
+        const tabs = Array.from(tabsContainer.querySelectorAll('[role="tab"]'));
+        const panels = Array.from(panelsContainer.children);
+
+        tabs.forEach((tab, index) => {
+            const isSelected = index === selectedIndex;
+            tab.setAttribute("aria-selected", String(isSelected));
+            tab.tabIndex = isSelected ? 0 : -1;
+            panels[index].hidden = !isSelected;
+        });
+
+        if (moveFocus) {
+            tabs[selectedIndex].focus();
+        }
+    };
+
+    const renderTimestampDetails = () => {
+        timestampInfoToggles.forEach((toggle) => {
+            const entryIndex = Number(toggle.dataset.index);
+            const entry = entries[entryIndex];
+            const details = document.getElementById(toggle.getAttribute("aria-controls"));
+
+            if (!entry || !details) {
+                return;
+            }
+
+            const informationElement = details.querySelector(".timestamp-information");
+            const inlineImages = details.querySelector(".timestamp-info-images");
+            const tabsContainer = details.querySelector(".details-tabs");
+            const panelsContainer = details.querySelector(".details-tab-panels");
+
+            informationElement.textContent =
+                entry.information || "Er is geen aanvullende informatie beschikbaar.";
+
+            if (Array.isArray(entry.information_images)) {
+                entry.information_images.forEach((image) => {
+                    if (image.image_path) {
+                        inlineImages.appendChild(createImageFigure(image, entry));
+                    }
+                });
+            }
+
+            if (Array.isArray(entry.images)) {
+                entry.images.forEach((image) => {
+                    if (!image.image_path) {
+                        return;
+                    }
+
+                    const index = tabsContainer.children.length;
+                    const tabId = `timestamp-${entryIndex}-tab-${index}`;
+                    const panelId = `timestamp-${entryIndex}-panel-${index}`;
+                    const tab = document.createElement("button");
+                    tab.className = "details-tab";
+                    tab.type = "button";
+                    tab.id = tabId;
+                    tab.setAttribute("role", "tab");
+                    tab.setAttribute("aria-controls", panelId);
+                    tab.setAttribute("aria-selected", String(index === 0));
+                    tab.tabIndex = index === 0 ? 0 : -1;
+                    tab.textContent = `${entry.id}${String.fromCharCode(97 + index)}`;
+                    tab.addEventListener("click", () =>
+                        activateDetailsTab(tabsContainer, panelsContainer, index)
+                    );
+                    tab.addEventListener("keydown", (event) => {
+                        const tabs = Array.from(tabsContainer.querySelectorAll('[role="tab"]'));
+                        let targetIndex = index;
+                        if (event.key === "ArrowRight") {
+                            targetIndex = (index + 1) % tabs.length;
+                        } else if (event.key === "ArrowLeft") {
+                            targetIndex = (index - 1 + tabs.length) % tabs.length;
+                        } else if (event.key === "Home") {
+                            targetIndex = 0;
+                        } else if (event.key === "End") {
+                            targetIndex = tabs.length - 1;
+                        } else {
+                            return;
+                        }
+                        event.preventDefault();
+                        activateDetailsTab(tabsContainer, panelsContainer, targetIndex, true);
+                    });
+                    tabsContainer.appendChild(tab);
+
+                    const panel = document.createElement("div");
+                    panel.id = panelId;
+                    panel.setAttribute("role", "tabpanel");
+                    panel.setAttribute("aria-labelledby", tabId);
+                    panel.tabIndex = 0;
+                    panel.hidden = index !== 0;
+                    panel.appendChild(createImageFigure(image, entry));
+                    panelsContainer.appendChild(panel);
+                });
+            }
+
+            toggle.addEventListener("click", () => {
+                const expanded = toggle.getAttribute("aria-expanded") === "true";
+                toggle.setAttribute("aria-expanded", String(!expanded));
+                details.hidden = expanded;
+            });
+        });
+    };
+
+    renderTimestampDetails();
 
     if (mapElement && window.L) {
         map = L.map(mapElement, { scrollWheelZoom: false }).setView([52.09, 5.12], 14);
@@ -138,108 +228,6 @@
         }
     };
 
-    const activateDetailsTab = (selectedIndex, moveFocus = false) => {
-        const tabs = Array.from(detailsTabs.querySelectorAll('[role="tab"]'));
-        const panels = Array.from(detailsTabPanels.children);
-
-        tabs.forEach((tab, index) => {
-            const isSelected = index === selectedIndex;
-            tab.setAttribute("aria-selected", String(isSelected));
-            tab.tabIndex = isSelected ? 0 : -1;
-            panels[index].hidden = !isSelected;
-        });
-
-        if (moveFocus) {
-            tabs[selectedIndex].focus();
-        }
-    };
-
-    const updateDetails = (latestIndex) => {
-        if (latestIndex === lastDetailsIndex) {
-            return;
-        }
-        lastDetailsIndex = latestIndex;
-        detailsToggle.setAttribute("aria-expanded", "false");
-        detailsContent.hidden = true;
-        detailsInlineImages.replaceChildren();
-        detailsTabs.replaceChildren();
-        detailsTabPanels.replaceChildren();
-
-        if (latestIndex === -1) {
-            titleElement.textContent = "Kies een tijdstip";
-            informationElement.textContent =
-                "Selecteer een moment om meer over deze plek te ontdekken.";
-            detailsToggle.disabled = true;
-            return;
-        }
-
-        const entry = entries[latestIndex];
-        titleElement.textContent = entry.title || "Moment in de film";
-        informationElement.textContent =
-            entry.information || "Er is geen aanvullende informatie beschikbaar.";
-        detailsToggle.disabled = false;
-
-        if (Array.isArray(entry.information_images)) {
-            entry.information_images.forEach((image) => {
-                if (image.image_path) {
-                    detailsInlineImages.appendChild(createImageFigure(image, entry));
-                }
-            });
-        }
-
-        if (!Array.isArray(entry.images)) {
-            return;
-        }
-
-        entry.images.forEach((image) => {
-            if (!image.image_path) {
-                return;
-            }
-
-            const index = detailsTabs.children.length;
-            const tabId = `details-tab-${latestIndex}-${index}`;
-            const panelId = `details-tab-panel-${latestIndex}-${index}`;
-            const tab = document.createElement("button");
-            tab.className = "details-tab";
-            tab.type = "button";
-            tab.id = tabId;
-            tab.setAttribute("role", "tab");
-            tab.setAttribute("aria-controls", panelId);
-            tab.setAttribute("aria-selected", String(index === 0));
-            tab.tabIndex = index === 0 ? 0 : -1;
-            tab.textContent = `${entry.id}${String.fromCharCode(97 + index)}`;
-            tab.addEventListener("click", () => activateDetailsTab(index));
-            tab.addEventListener("keydown", (event) => {
-                const tabs = Array.from(detailsTabs.querySelectorAll('[role="tab"]'));
-                let targetIndex = index;
-                if (event.key === "ArrowRight") {
-                    targetIndex = (index + 1) % tabs.length;
-                } else if (event.key === "ArrowLeft") {
-                    targetIndex = (index - 1 + tabs.length) % tabs.length;
-                } else if (event.key === "Home") {
-                    targetIndex = 0;
-                } else if (event.key === "End") {
-                    targetIndex = tabs.length - 1;
-                } else {
-                    return;
-                }
-                event.preventDefault();
-                activateDetailsTab(targetIndex, true);
-            });
-            detailsTabs.appendChild(tab);
-
-            const panel = document.createElement("div");
-            panel.id = panelId;
-            panel.setAttribute("role", "tabpanel");
-            panel.setAttribute("aria-labelledby", tabId);
-            panel.tabIndex = 0;
-            panel.hidden = index !== 0;
-
-            panel.appendChild(createImageFigure(image, entry));
-            detailsTabPanels.appendChild(panel);
-        });
-    };
-
     const updateSelection = (currentTime) => {
         let latestIndex = -1;
         for (let index = 0; index < entries.length; index += 1) {
@@ -259,7 +247,6 @@
             }
         });
 
-        updateDetails(latestIndex);
         updateLocation(latestIndex);
     };
 
