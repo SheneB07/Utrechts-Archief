@@ -125,10 +125,14 @@ $escape = static function ($value): string {
             <img src="assets/preview.png" id="preview-img" alt="De Oude Gracht in Utrecht">
             <div class="title-container">
                 <div class="preview-title">
-                    <h1>DE</h1>
-                    <h2>OUDEGRACHT</h2>
+                    <p class="preview-kicker">DE</p>
+                    <h1>OUDEGRACHT</h1>
                 </div>
             </div>
+            <a class="preview-video-button" href="#oudegracht-video">
+                Bekijk de film
+                <span aria-hidden="true">→</span>
+            </a>
         </section>
 
         <section class="geschiedenis-container" id="geschiedenis">
@@ -149,7 +153,9 @@ $escape = static function ($value): string {
                     <p class="eyebrow">02 - BEKIJK DE FILM</p>
                     <h1 class="film-title">LANGS DE WERF</h1>
                 </div>
-                <p class="film-intro">Een korte reis langs de belangrijkste momenten uit de geschiedenis van de Oudegracht.</p>
+                <p class="film-intro">Tussen de Gaardbrug en de Bezembrug ligt een bijzonder stuk van de Utrechtse Oudegracht. Je
+                vindt er historische bruggen, oude handelshuizen, werfkelders en sporen van het middeleeuwse
+                handelsleven. Een aantal plekken worden tijdens het boottochtje uitgelicht:</p>
             </div>
 
             <div class="video-experience">
@@ -226,6 +232,8 @@ $escape = static function ($value): string {
             </div>
         </section>
     </main>
+
+    <?php include __DIR__ . '/includes/footer.php'; ?>
 
     <script>
         window.videoTimestamps = <?= $timestampJson ?>;
